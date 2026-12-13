@@ -1,0 +1,155 @@
+DEFINE
+
+    MEASURE FactSales[Previous Month Sales] =
+        CALCULATE(
+            [Net Sales],
+            DATEADD(DimDate[CalendarDate], -1, MONTH)
+        )
+
+
+    MEASURE FactSales[Previous Year Sales] =
+        CALCULATE(
+            [Net Sales],
+            SAMEPERIODLASTYEAR(DimDate[CalendarDate])
+        )
+
+
+    MEASURE FactSales[Complete Reporting Month] =
+        VAR FirstDataKey =
+            CALCULATE(
+                MIN(FactSales[DateKey]),
+                REMOVEFILTERS()
+            )
+        VAR LastDataKey =
+            CALCULATE(
+                MAX(FactSales[DateKey]),
+                REMOVEFILTERS()
+            )
+        RETURN
+            IF(
+                HASONEVALUE(DimDate[YearMonth])
+                    && MIN(DimDate[DateKey]) >= FirstDataKey
+                    && MAX(DimDate[DateKey]) <= LastDataKey
+                    && COUNTROWS(
+                        VALUES(DimDate[CalendarDate])
+                    ) = DAY(MAX(DimDate[CalendarDate]))
+                    && MAX(DimDate[CalendarDate]) =
+                        EOMONTH(MAX(DimDate[CalendarDate]), 0)
+                    && DAY(MIN(DimDate[CalendarDate])) = 1,
+                1,
+                0
+            )
+
+
+    MEASURE FactSales[MoM Growth %] =
+        VAR PreviousCompleteMonth =
+            CALCULATE(
+                [Complete Reporting Month],
+                DATEADD(DimDate[CalendarDate], -1, MONTH)
+            )
+        RETURN
+            IF(
+                [Complete Reporting Month] = 1
+                    && PreviousCompleteMonth = 1,
+                DIVIDE(
+                    [Net Sales] - [Previous Month Sales],
+                    [Previous Month Sales]
+                )
+            )
+
+
+    MEASURE FactSales[YoY Growth %] =
+        VAR PreviousCompleteMonth =
+            CALCULATE(
+                [Complete Reporting Month],
+                SAMEPERIODLASTYEAR(DimDate[CalendarDate])
+            )
+        RETURN
+            IF(
+                [Complete Reporting Month] = 1
+                    && PreviousCompleteMonth = 1,
+                DIVIDE(
+                    [Net Sales] - [Previous Year Sales],
+                    [Previous Year Sales]
+                )
+            )
+
+
+    MEASURE FactSales[YTD Net Sales] =
+        TOTALYTD(
+            [Net Sales],
+            DimDate[CalendarDate]
+        )
+
+
+    MEASURE FactSales[Repeat Customers] =
+        COUNTROWS(
+            FILTER(
+                VALUES(FactSales[CustomerKey]),
+                CALCULATE(
+                    [Total Orders],
+                    KEEPFILTERS(
+                        FactSales[IsMissingCustomer] = FALSE()
+                    )
+                ) > 1
+            )
+        )
+
+
+    MEASURE FactSales[Repeat Customer Rate] =
+        DIVIDE(
+            [Repeat Customers],
+            [Identified Customers]
+        )
+
+
+    MEASURE FactSales[Product Sales Rank] =
+        IF(
+            ISINSCOPE(DimProduct[StockCode])
+                && [Gross Sales] > 0,
+            RANKX(
+                FILTER(
+                    ALLSELECTED(DimProduct),
+                    CALCULATE([Gross Sales]) > 0
+                ),
+                [Gross Sales],
+                ,
+                DESC,
+                DENSE
+            )
+        )
+
+
+EVALUATE
+    SUMMARIZECOLUMNS(
+        DimDate[YearMonth],
+        FILTER(
+            ALL(DimDate[YearMonth]),
+            DimDate[YearMonth] IN {
+                "2009-12",
+                "2010-01",
+                "2010-02",
+                "2010-03",
+                "2010-12",
+                "2011-11",
+                "2011-12"
+            }
+        ),
+        "Net Sales", [Net Sales],
+        "Previous Month", [Previous Month Sales],
+        "MoM Growth", [MoM Growth %],
+        "Previous Year", [Previous Year Sales],
+        "YoY Growth", [YoY Growth %],
+        "YTD Sales", [YTD Net Sales],
+        "Complete Month", [Complete Reporting Month]
+    )
+
+ORDER BY DimDate[YearMonth]
+
+
+EVALUATE
+    ROW(
+        "Identified Customers", [Identified Customers],
+        "Repeat Customers", [Repeat Customers],
+        "Repeat Customer Rate", [Repeat Customer Rate]
+    )

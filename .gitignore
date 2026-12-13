@@ -1,0 +1,29 @@
+# Original datasets
+01_Raw_Data/*.zip
+01_Raw_Data/*.xlsx
+01_Raw_Data/CSV/*.csv
+
+# SQL Server database and backup files
+*.mdf
+*.ldf
+*.bak
+*.trn
+
+# Credentials and local configuration
+.env
+.env.*
+*.pfx
+*.pem
+*.key
+
+# Temporary files
+*.tmp
+*.log
+~$*
+Thumbs.db
+Desktop.ini
+
+# Local development settings
+.vscode/
+.vs/
+.pbi/

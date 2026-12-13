@@ -1,0 +1,114 @@
+// Welcome to DAX query view! Learn more about DAX queries at https://aka.ms/dax-queries.
+// Right-click on tables, columns, or measures in the data pane to access quick queries, or ask Copilot for help writing DAX.
+DEFINE
+
+    MEASURE FactSales[Total Records] =
+        COUNTROWS(FactSales)
+
+
+    MEASURE FactSales[Gross Sales] =
+        CALCULATE(
+            SUM(FactSales[LineAmount]),
+            KEEPFILTERS(FactSales[IsOverlapCopy] = FALSE()),
+            KEEPFILTERS(FactSales[TransactionType] = "Sale")
+        )
+
+
+    MEASURE FactSales[Cancellation Value] =
+        -CALCULATE(
+            SUM(FactSales[LineAmount]),
+            KEEPFILTERS(FactSales[IsOverlapCopy] = FALSE()),
+            KEEPFILTERS(
+                FactSales[TransactionType] = "Cancellation"
+            )
+        )
+
+
+    MEASURE FactSales[Net Sales] =
+        [Gross Sales] - [Cancellation Value]
+
+
+    MEASURE FactSales[Total Orders] =
+        CALCULATE(
+            DISTINCTCOUNT(FactSales[InvoiceNumber]),
+            KEEPFILTERS(FactSales[IsOverlapCopy] = FALSE()),
+            KEEPFILTERS(FactSales[TransactionType] = "Sale")
+        )
+
+
+    MEASURE FactSales[Identified Customers] =
+        CALCULATE(
+            DISTINCTCOUNT(FactSales[CustomerKey]),
+            KEEPFILTERS(FactSales[IsOverlapCopy] = FALSE()),
+            KEEPFILTERS(FactSales[TransactionType] = "Sale"),
+            KEEPFILTERS(FactSales[IsMissingCustomer] = FALSE())
+        )
+
+
+    MEASURE FactSales[Average Order Value] =
+        DIVIDE(
+            [Gross Sales],
+            [Total Orders]
+        )
+
+
+    MEASURE FactSales[Cancellation Value Rate] =
+        DIVIDE(
+            [Cancellation Value],
+            [Gross Sales]
+        )
+
+
+    MEASURE FactSales[Reporting Transaction Lines] =
+        CALCULATE(
+            COUNTROWS(FactSales),
+            KEEPFILTERS(FactSales[IsOverlapCopy] = FALSE()),
+            KEEPFILTERS(
+                FactSales[TransactionType]
+                    IN {"Sale", "Cancellation"}
+            )
+        )
+
+
+    MEASURE FactSales[Overlap Copies] =
+        CALCULATE(
+            COUNTROWS(FactSales),
+            KEEPFILTERS(FactSales[IsOverlapCopy] = TRUE())
+        )
+
+
+    MEASURE FactSales[Missing Customer Records] =
+        CALCULATE(
+            COUNTROWS(FactSales),
+            KEEPFILTERS(FactSales[IsMissingCustomer] = TRUE())
+        )
+
+
+    MEASURE FactSales[Missing Customer Rate] =
+        DIVIDE(
+            [Missing Customer Records],
+            [Total Records]
+        )
+
+
+    MEASURE FactSales[Raw Transaction Amount] =
+        SUM(FactSales[LineAmount])
+
+
+EVALUATE
+
+    ROW(
+        "Total Records", [Total Records],
+        "Gross Sales", [Gross Sales],
+        "Cancellation Value", [Cancellation Value],
+        "Net Sales", [Net Sales],
+        "Total Orders", [Total Orders],
+        "Identified Customers", [Identified Customers],
+        "Average Order Value", [Average Order Value],
+        "Cancellation Value Rate", [Cancellation Value Rate],
+        "Reporting Lines", [Reporting Transaction Lines],
+        "Overlap Copies", [Overlap Copies],
+        "Missing Customer Records", [Missing Customer Records],
+        "Missing Customer Rate", [Missing Customer Rate],
+        "Raw Transaction Amount", [Raw Transaction Amount]
+    )
